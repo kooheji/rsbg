@@ -451,3 +451,27 @@ textarea.copied {
     min-width: 0;
   }
 }
+
+/* Keep the left edge reachable when a fixed-size signature overflows on mobile. */
+.result-grid > .panel {
+  min-width: 0;
+}
+
+.preview-box {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: safe center;
+}
+
+.preview-box iframe[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .generate-btn,
+  .btn-loader,
+  .loader-ring,
+  .toast {
+    animation: none;
+    transition: none;
+  }
+}

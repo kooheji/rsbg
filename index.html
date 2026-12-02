@@ -3,8 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RuneScape Banner Generator</title>
-  <link rel="stylesheet" href="style.css?v=20260513g">
+  <title>RuneScape Banner Generator for RS3 &amp; OSRS</title>
+  <meta name="description" content="Create a live RuneScape 3 or Old School RuneScape HiScores banner and embed it in a forum signature, profile, or website.">
+  <meta name="theme-color" content="#090b0d">
+  <link rel="canonical" href="https://rsbg.kooheji.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RuneScape Banner Generator">
+  <meta property="og:title" content="RuneScape Banner Generator for RS3 &amp; OSRS">
+  <meta property="og:description" content="Turn your RuneScape HiScores into a live, embeddable signature banner.">
+  <meta property="og:url" content="https://rsbg.kooheji.dev/">
+  <meta property="og:image" content="https://rsbg.kooheji.dev/preview/social-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Two example RuneScape HiScores banners, one styled for RS3 and one for OSRS.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RuneScape Banner Generator for RS3 &amp; OSRS">
+  <meta name="twitter:description" content="Turn your RuneScape HiScores into a live, embeddable signature banner.">
+  <meta name="twitter:image" content="https://rsbg.kooheji.dev/preview/social-card.png">
+  <meta name="twitter:image:alt" content="Two example RuneScape HiScores banners, one styled for RS3 and one for OSRS.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="style.css?v=1.0.0">
 </head>
 <body data-game="rs3">
   <main class="app-shell">
@@ -19,7 +37,7 @@
       <form id="generatorForm" class="generator-form">
         <label class="field">
           <span>Username</span>
-          <input type="text" id="username" name="username" placeholder="autarch" autocomplete="off" required>
+          <input type="text" id="username" name="username" placeholder="Autarch" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" required>
         </label>
 
         <fieldset class="game-picker" aria-label="Game">
@@ -45,7 +63,7 @@
       <div class="panel result-panel">
         <div class="panel-heading">
           <h2>Preview</h2>
-          <span id="statusPill" class="status-pill">Ready</span>
+          <span id="statusPill" class="status-pill" role="status">Ready</span>
         </div>
         <div id="preview" class="preview-box placeholder">
           <div class="placeholder-content">
@@ -60,7 +78,7 @@
           <h2>Embed Code</h2>
           <button type="button" id="copyEmbedBtn" class="copy-btn" disabled>Copy Embed</button>
         </div>
-        <textarea id="embedCode" readonly placeholder="Your iframe code will appear here after generation."></textarea>
+        <textarea id="embedCode" aria-label="Iframe embed code" readonly placeholder="Your iframe code will appear here after generation."></textarea>
       </div>
     </section>
 
@@ -74,12 +92,13 @@
 
   <footer class="site-footer">
     <p>
-      Open source · <a href="https://github.com/kooheji/rsbg" target="_blank" rel="noopener">Fork this project on GitHub</a>
+      Open source · <a href="https://github.com/kooheji/rsbg" target="_blank" rel="noopener">Source on GitHub</a> · <a href="https://github.com/kooheji/rsbg/releases" target="_blank" rel="noopener">Releases</a>
     </p>
     <p>This site is not affiliated with RuneScape, Jagex, or the developers of RuneScape.</p>
   </footer>
 
-  <script src="config.js?v=20260513h"></script>
-  <script src="script.js?v=20260513h"></script>
+  <script src="config.js?v=1.0.0"></script>
+  <script src="banner.js?v=1.0.0"></script>
+  <script src="script.js?v=1.0.0"></script>
 </body>
 </html>

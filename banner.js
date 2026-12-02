@@ -14,51 +14,37 @@ const SKILL_ORDERS = {
   ]
 };
 
-async function fetchHiscores(username, game = "rs3") {
-  const config = window.RSBG_CONFIG || {};
-  const proxyUrl = config.HISCORES_PROXY_URL || "/proxy.php";
+function validPlayer(value) {
+  return /^[A-Za-z0-9 _-]{1,12}$/.test(value) && /[A-Za-z0-9]/.test(value);
+}
 
-  const url = `${proxyUrl}?player=${encodeURIComponent(username)}&game=${game}`;
+function siteBase() {
+  const configured = window.RSBG_CONFIG?.SITE_URL?.trim();
+  return new URL(configured ? configured.replace(/\/?$/, "/") : "./", window.location.href);
+}
+
+async function fetchHiscores(username, game) {
+  const url = new URL(window.RSBG_CONFIG?.HISCORES_PROXY_URL || "proxy.php", window.location.href);
+  url.searchParams.set("player", username);
+  url.searchParams.set("game", game);
   const res = await fetch(url);
-  if (!res.ok) throw new Error("Failed to fetch hiscores");
-  const text = await res.text();
-  return parseHiscores(text, game);
+  if (res.status === 404) throw new Error("Player not found in the selected game's HiScores.");
+  if (res.status === 429) throw new Error("Too many lookups. Wait a minute and try again.");
+  if (!res.ok) throw new Error("HiScores are temporarily unavailable. Try again shortly.");
+  const skills = parseHiscores(await res.text(), game);
+  return { skills, stale: res.headers.get("X-RSBG-Cache") === "STALE" };
 }
 
 function parseHiscores(csv, game) {
   const lines = csv.trim().split(/\r?\n/);
-  const skills = [];
-
-  const skillNames = game === "osrs" ? SKILL_ORDERS.osrs : SKILL_ORDERS.rs3;
-
-  for (let i = 0; i < skillNames.length; i++) {
-    const line = lines[i] || "";
-    const parts = line.split(",").map((part) => part.trim());
-    if (parts.length < 3) {
-      skills.push({
-        name: skillNames[i],
-        rank: "-",
-        level: null,
-        xp: null
-      });
-      continue;
-    }
-    const [rank, level, xp] = parts;
-    const parsedLevel = parseInt(level, 10);
-    const parsedXp = parseInt(xp, 10);
-    skills.push({
-      name: skillNames[i],
-      rank,
-      level: Number.isNaN(parsedLevel) ? null : parsedLevel,
-      xp: Number.isNaN(parsedXp) ? null : parsedXp
-    });
-  }
-
-  return skills;
-}
-
-function getDisplaySkills(skills) {
-  return skills.filter((skill) => skill.name !== "Overall");
+  return SKILL_ORDERS[game].map((name, index) => {
+    const line = lines[index] || "";
+    const match = /^(-?\d+),(-?\d+),(-?\d+)$/.exec(line);
+    if (!match) throw new Error("HiScores returned incomplete stats. Try again shortly.");
+    const level = Number(match[2]);
+    const xp = Number(match[3]);
+    return { name, level: level < 0 ? null : level, xp: xp < 0 ? null : xp };
+  });
 }
 
 const ICON_MAP_RS3 = {
@@ -122,74 +108,27 @@ const ICON_MAP_OSRS = {
   Sailing: "icons/osrs_sailing.png"
 };
 
-function renderSkills(skills, container, mode = "text", game = "rs3") {
-  container.innerHTML = "";
-  const ICON_MAP = game === "rs3" ? ICON_MAP_RS3 : ICON_MAP_OSRS;
-  const normalizedMode = normalizeDisplayMode(mode);
+function renderSkills(skills, container, game) {
+  const icons = game === "rs3" ? ICON_MAP_RS3 : ICON_MAP_OSRS;
+  container.replaceChildren(...skills.slice(1).map(skill => {
+    const item = document.createElement("li");
+    item.className = "skill-tile";
+    item.title = `${skill.name}: Lv ${formatLevel(skill.level)} (${skill.xp ?? "-"} XP)`;
 
-  getDisplaySkills(skills).forEach(skill => {
-    const li = document.createElement("li");
-    li.className = "skill-tile";
-    li.title = `${skill.name}: Lv ${formatLevel(skill.level)} (${formatXp(skill.xp)} XP)`;
+    const img = document.createElement("img");
+    img.className = "skill-icon";
+    img.src = icons[skill.name];
+    img.alt = skill.name;
 
-    if (game === "osrs" && normalizedMode === "icons") {
-      const img = document.createElement("img");
-      img.className = "skill-icon";
-      img.src = ICON_MAP[skill.name] || "";
-      img.alt = skill.name;
-      li.appendChild(img);
+    const level = document.createElement("span");
+    level.className = "skill-level";
+    level.textContent = formatLevel(skill.level);
 
-      const span = document.createElement("span");
-      span.className = "skill-level";
-      span.textContent = formatLevel(skill.level);
-      li.appendChild(span);
-    } else if (normalizedMode === "icons") {
-      const img = document.createElement("img");
-      img.className = "skill-icon";
-      img.src = ICON_MAP[skill.name] || "";
-      img.alt = skill.name;
-      li.appendChild(img);
-
-      const span = document.createElement("span");
-      span.className = "skill-level";
-      span.textContent = formatLevel(skill.level);
-      li.appendChild(span);
-    } else if (normalizedMode === "text") {
-      li.appendChild(createSkillName(skill.name));
-      li.appendChild(createSkillLevel(skill.level));
-    } else {
-      li.appendChild(createSkillName(skill.name));
-      li.appendChild(createSkillLevel(skill.level));
-    }
-
-    container.appendChild(li);
-  });
-}
-
-function createSkillName(name) {
-  const span = document.createElement("span");
-  span.className = "skill-name";
-  span.textContent = name;
-  return span;
-}
-
-function createSkillLevel(level) {
-  const span = document.createElement("span");
-  span.className = "skill-level";
-  span.textContent = formatLevel(level);
-  return span;
+    item.append(img, level);
+    return item;
+  }));
 }
 
 function formatLevel(level) {
-  return level === null || level === undefined ? "-" : level;
-}
-
-function formatXp(xp) {
-  return xp === null || xp === undefined ? "-" : xp;
-}
-
-function normalizeDisplayMode(mode) {
-  if (mode === "icons") return "icons";
-  if (mode === "text") return "text";
-  return "names-levels";
+  return level ?? "-";
 }

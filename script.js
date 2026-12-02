@@ -1,205 +1,157 @@
-const CONFIG = window.RSBG_CONFIG || {};
-const SITE_URL = CONFIG.SITE_URL || window.location.origin;
-const PROXY_URL = CONFIG.HISCORES_PROXY_URL || "/proxy.php";
-const TEMPLATE_PATH = "signature.html";
 const BANNER_SIZES = {
   rs3: { width: 500, height: 260 },
   osrs: { width: 400, height: 270 }
 };
 const form = document.getElementById("generatorForm");
 const usernameInput = document.getElementById("username");
-const gameInputs = [...document.querySelectorAll('input[name="game"]')];
 const generateBtn = document.getElementById("generateBtn");
 const preview = document.getElementById("preview");
+const placeholder = preview.firstElementChild.cloneNode(true);
 const embedCodeArea = document.getElementById("embedCode");
 const copyEmbedBtn = document.getElementById("copyEmbedBtn");
 const statusPill = document.getElementById("statusPill");
 const toast = document.getElementById("toast");
 
-let iframeCode = "";
-
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  await generateBanner();
-});
-
-gameInputs.forEach((input) => {
-  input.addEventListener("change", () => {
-    document.body.dataset.game = getSelectedGame();
-    resetResult();
-  });
-});
-
-usernameInput.addEventListener("input", resetResult);
-embedCodeArea.addEventListener("click", copyEmbedCode);
-copyEmbedBtn.addEventListener("click", copyEmbedCode);
-
-function getSelectedGame() {
-  return document.querySelector('input[name="game"]:checked').value;
-}
-
-function getBannerSize() {
-  return BANNER_SIZES[getSelectedGame()] || BANNER_SIZES.rs3;
-}
-
-function getUsername() {
-  return usernameInput.value.trim();
-}
-
-function getBannerParams() {
-  return new URLSearchParams({
-    username: getUsername(),
-    game: getSelectedGame()
-  });
-}
-
-function buildTemplateSrc(baseUrl) {
-  return `${baseUrl}?${getBannerParams().toString()}`;
-}
-
-function buildIframeCode() {
-  const baseUrl = `${SITE_URL.replace(/\/$/, "")}/${TEMPLATE_PATH}`;
-  const src = buildTemplateSrc(baseUrl);
-  const { width, height } = getBannerSize();
-  return `<iframe src="${src}" width="${width}" height="${height}" style="border:none; overflow:hidden;" scrolling="no" loading="lazy"></iframe>`;
-}
-
-async function generateBanner() {
-  const username = getUsername();
-
-  if (!username) {
-    showError("Enter a username first.");
-    usernameInput.focus();
-    return;
-  }
-
-  setLoading();
-
-  try {
-    await prefetchStats(username, getSelectedGame());
-    renderIframe();
-    statusPill.textContent = "Generated";
-    statusPill.className = "status-pill success";
-  } catch (err) {
-    showError(err.message || "Unable to load this player.");
-  }
-}
-
-async function prefetchStats(username, game) {
-  const url = `${PROXY_URL}?player=${encodeURIComponent(username)}&game=${game}`;
-  const res = await fetch(url);
-
-  if (!res.ok) {
-    throw new Error("Player not found or HiScores unavailable.");
-  }
-
-  const text = await res.text();
-  if (!/^-?\d+,/.test(text.trim())) {
-    throw new Error("The stats response was not valid.");
-  }
-
-  return text;
-}
-
-function renderIframe() {
-  generateBtn.disabled = false;
-  generateBtn.classList.remove("is-loading");
-  const src = buildTemplateSrc(TEMPLATE_PATH);
-  const { width, height } = getBannerSize();
-  preview.className = "preview-box has-result";
-  preview.innerHTML = `<iframe src="${src}" width="${width}" height="${height}" scrolling="no" title="RuneScape banner preview"></iframe>`;
-
-  iframeCode = buildIframeCode();
-  embedCodeArea.value = iframeCode;
-  copyEmbedBtn.disabled = false;
-}
-
-function setLoading() {
-  generateBtn.disabled = true;
-  generateBtn.classList.add("is-loading");
-  statusPill.textContent = "Loading";
-  statusPill.className = "status-pill loading";
-  copyEmbedBtn.disabled = true;
-  embedCodeArea.value = "";
-  iframeCode = "";
-  preview.className = "preview-box loading";
-  preview.innerHTML = `
-    <div class="loader-card">
-      <span class="loader-ring"></span>
-      <p>Fetching live HiScores...</p>
-    </div>
-  `;
-}
-
-function showError(message) {
-  generateBtn.disabled = false;
-  generateBtn.classList.remove("is-loading");
-  statusPill.textContent = "Error";
-  statusPill.className = "status-pill error";
-  copyEmbedBtn.disabled = true;
-  iframeCode = "";
-  embedCodeArea.value = "";
-  preview.className = "preview-box error";
-  preview.innerHTML = `
-    <div class="error-card">
-      <strong>Could not generate banner</strong>
-      <p>${escapeHtml(message)}</p>
-    </div>
-  `;
-}
+let activePreview = null;
+let previewTimeout;
+let toastTimeout;
 
 function resetResult() {
-  if (!iframeCode && preview.classList.contains("placeholder")) return;
-
+  clearTimeout(previewTimeout);
+  clearTimeout(toastTimeout);
+  activePreview = null;
   generateBtn.disabled = false;
   generateBtn.classList.remove("is-loading");
   statusPill.textContent = "Ready";
   statusPill.className = "status-pill";
-  copyEmbedBtn.disabled = true;
-  iframeCode = "";
   embedCodeArea.value = "";
+  embedCodeArea.classList.remove("copied");
+  copyEmbedBtn.disabled = true;
+  copyEmbedBtn.classList.remove("copied");
+  copyEmbedBtn.textContent = "Copy Embed";
+  toast.classList.remove("show");
   preview.className = "preview-box placeholder";
-  preview.innerHTML = `
-    <div class="placeholder-content">
-      <span class="placeholder-mark" aria-hidden="true"></span>
-      <p>Enter a username and generate your banner.</p>
-    </div>
-  `;
+  preview.replaceChildren(placeholder.cloneNode(true));
 }
 
-async function copyEmbedCode() {
-  if (!iframeCode) return;
+function setStatus(text, state) {
+  statusPill.textContent = text;
+  statusPill.className = `status-pill ${state}`;
+}
 
-  try {
-    await navigator.clipboard.writeText(iframeCode);
-  } catch {
-    embedCodeArea.select();
-    document.execCommand("copy");
+function createFrame(base, username, game, isPreview = false) {
+  const frame = document.createElement("iframe");
+  const url = new URL("signature.html", base);
+  url.searchParams.set("username", username);
+  url.searchParams.set("game", game);
+  if (isPreview) url.searchParams.set("preview", "1");
+  frame.src = url.href;
+  frame.title = `${username} · ${game === "osrs" ? "OSRS" : "RuneScape 3"} HiScores banner`;
+  frame.width = BANNER_SIZES[game].width;
+  frame.height = BANNER_SIZES[game].height;
+  return frame;
+}
+
+function showError(message) {
+  resetResult();
+  setStatus("Error", "error");
+  preview.className = "preview-box error";
+  const card = document.createElement("div");
+  card.className = "error-card";
+  const title = document.createElement("strong");
+  title.textContent = "Could not generate banner";
+  const detail = document.createElement("p");
+  detail.textContent = message;
+  card.append(title, detail);
+  preview.replaceChildren(card);
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  resetResult();
+  const username = usernameInput.value.trim();
+  const game = form.elements.game.value;
+  if (!validPlayer(username)) {
+    showError("Use 1–12 letters, numbers, spaces, underscores, or hyphens, with at least one letter or number.");
+    usernameInput.focus();
+    return;
   }
 
-  embedCodeArea.classList.add("copied");
-  copyEmbedBtn.classList.add("copied");
-  copyEmbedBtn.textContent = "Copied";
-  showToast();
+  generateBtn.disabled = true;
+  generateBtn.classList.add("is-loading");
+  setStatus("Loading", "loading");
+  preview.className = "preview-box loading";
+  const loader = document.createElement("div");
+  loader.className = "loader-card";
+  loader.innerHTML = '<span class="loader-ring" aria-hidden="true"></span><p>Fetching live HiScores…</p>';
+  const frame = createFrame(window.location.href, username, game, true);
+  frame.hidden = true;
+  activePreview = { frame, loader, username, game };
+  preview.replaceChildren(loader, frame);
+  previewTimeout = setTimeout(() => showError("The lookup timed out. Try again shortly."), 12000);
+});
 
-  window.setTimeout(() => {
+window.addEventListener("message", (event) => {
+  if (!activePreview || event.origin !== window.location.origin ||
+      event.source !== activePreview.frame.contentWindow || event.data?.type !== "rsbg:preview") {
+    return;
+  }
+  const { frame, loader, username, game } = activePreview;
+  activePreview = null;
+  clearTimeout(previewTimeout);
+  if (!event.data.ok) {
+    showError(event.data.message);
+    return;
+  }
+
+  generateBtn.disabled = false;
+  generateBtn.classList.remove("is-loading");
+  setStatus(event.data.stale ? "Using cached stats" : "Generated", "success");
+  preview.className = "preview-box has-result";
+  loader.remove();
+  frame.hidden = false;
+
+  const embed = createFrame(siteBase(), username, game);
+  embed.loading = "lazy";
+  embed.style.border = "0";
+  embed.referrerPolicy = "no-referrer";
+  embedCodeArea.value = embed.outerHTML;
+  copyEmbedBtn.disabled = false;
+});
+
+usernameInput.addEventListener("input", resetResult);
+form.querySelectorAll('input[name="game"]').forEach(input => input.addEventListener("change", () => {
+  document.body.dataset.game = input.value;
+  resetResult();
+}));
+
+copyEmbedBtn.addEventListener("click", async () => {
+  const code = embedCodeArea.value;
+  if (!code) return;
+
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(code);
+    copied = true;
+  } catch {
+    embedCodeArea.focus();
+    embedCodeArea.select();
+    copied = document.execCommand("copy");
+  }
+  if (embedCodeArea.value !== code) return;
+
+  if (copied) {
+    embedCodeArea.classList.add("copied");
+    copyEmbedBtn.classList.add("copied");
+    copyEmbedBtn.textContent = "Copied";
+  }
+  toast.textContent = copied ? "Copied to clipboard" : "Copy the selected code manually";
+  toast.classList.add("show");
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
     embedCodeArea.classList.remove("copied");
     copyEmbedBtn.classList.remove("copied");
     copyEmbedBtn.textContent = "Copy Embed";
-  }, 1400);
-}
-
-function showToast() {
-  toast.classList.add("show");
-  window.setTimeout(() => toast.classList.remove("show"), 1600);
-}
-
-function escapeHtml(value) {
-  return value.replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  }[char]));
-}
+    toast.classList.remove("show");
+  }, 1800);
+});

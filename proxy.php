@@ -1,74 +1,55 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/hiscores.php';
+
 header('Content-Type: text/plain; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
 
-$player = trim((string)($_GET['player'] ?? ''));
-$game = strtolower(trim((string)($_GET['game'] ?? 'rs3')));
-
-if ($player === '') {
-    http_response_code(400);
-    echo 'Missing player parameter';
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+    header('Allow: GET');
+    http_response_code(405);
+    echo 'Use GET for HiScores lookups.';
     exit;
 }
 
-if (!preg_match('/^[A-Za-z0-9 _-]{1,12}$/', $player)) {
+$query = rsbg_parse_query($_SERVER['QUERY_STRING'] ?? '');
+if ($query === null) {
     http_response_code(400);
-    echo 'Invalid player parameter';
+    echo 'Use a valid player name (1–12 characters) and game (rs3 or osrs).';
     exit;
 }
 
-$urls = [
-    'rs3' => 'https://secure.runescape.com/m=hiscore/index_lite.ws',
-    'osrs' => 'https://secure.runescape.com/m=hiscore_oldschool/index_lite.ws',
-];
-
-if (!isset($urls[$game])) {
-    http_response_code(400);
-    echo 'Invalid game parameter. Use rs3 or osrs.';
-    exit;
-}
-
-$targetUrl = $urls[$game] . '?player=' . rawurlencode($player);
-$body = false;
-$status = 502;
-
-if (function_exists('curl_init')) {
-    $ch = curl_init($targetUrl);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_CONNECTTIMEOUT => 8,
-        CURLOPT_TIMEOUT => 12,
-        CURLOPT_USERAGENT => 'rsbg.kooheji.dev',
-        CURLOPT_HEADER => false,
-    ]);
-
-    $body = curl_exec($ch);
-    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    curl_close($ch);
-} else {
-    $context = stream_context_create([
-        'http' => [
-            'method' => 'GET',
-            'timeout' => 12,
-            'header' => "User-Agent: rsbg.kooheji.dev\r\n",
-        ],
-    ]);
-
-    $body = @file_get_contents($targetUrl, false, $context);
-
-    if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $matches)) {
-        $status = (int)$matches[1];
+[$player, $game] = $query;
+try {
+    $path = rsbg_state_path(__DIR__, $_SERVER['DOCUMENT_ROOT'] ?? '');
+    // Only the web server may resolve a trusted reverse proxy to a client address.
+    $client = rsbg_client_key($_SERVER['REMOTE_ADDR'] ?? '');
+    $result = rsbg_lookup(new RsbgState($path), $client, $player, $game, 'rsbg_fetch');
+} catch (Throwable $error) {
+    // Avoid flooding logs during expected SQLite contention.
+    if (!$error instanceof PDOException || !in_array($error->errorInfo[1] ?? null, [5, 6], true)) {
+        error_log('RSBG HiScores proxy: ' . $error->getMessage());
     }
+    $result = ['status' => 503, 'retry' => 10];
 }
 
-if ($body === false || $status < 200 || $status >= 300) {
-    http_response_code($status >= 400 && $status < 600 ? $status : 502);
-    echo 'Player not found or HiScores unavailable';
-    exit;
+$status = $result['status'];
+http_response_code($status);
+if (isset($result['cache'])) {
+    header('X-RSBG-Cache: ' . $result['cache']);
+}
+if ($status === 200 && $result['ttl'] > 0) {
+    header('Cache-Control: public, max-age=' . $result['ttl']);
+}
+if (isset($result['retry'])) {
+    header('Retry-After: ' . $result['retry']);
 }
 
-header('Cache-Control: public, max-age=300');
-echo $body;
+echo match ($status) {
+    200 => $result['body'],
+    404 => 'Player not found in the selected game.',
+    429 => 'Too many lookups. Try again shortly.',
+    default => 'HiScores temporarily unavailable. Try again shortly.',
+};

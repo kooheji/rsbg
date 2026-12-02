@@ -1,90 +1,33 @@
 # RuneScape Banner Generator
 
-A self-hosted RuneScape 3 and Old School RuneScape signature banner generator for forums, profiles, and small embeds.
+Create a live RuneScape 3 or Old School RuneScape HiScores banner for a profile, forum signature, or website. Enter a player name, choose the game, and copy the iframe code after the preview loads. The destination needs to allow iframes.
 
-Live site: https://rsbg.kooheji.dev
+**[Try it live](https://rsbg.kooheji.dev/) · [Download the latest release](https://github.com/kooheji/rsbg/releases/latest) · [Deployment guide](DEPLOYMENT.md)**
 
-## Features
+| RuneScape 3 | Old School RuneScape |
+| --- | --- |
+| ![RuneScape 3 banner preview](preview/rs3-banner.png) | ![Old School RuneScape banner preview](preview/osrs-banner.png) |
 
-- Generate compact live stat banners for RuneScape 3 and Old School RuneScape.
-- Embeddable output using `signature.html`.
-- Real HiScores data fetched through the included `proxy.php` endpoint.
-- Static frontend with a small PHP backend.
-- Compatible with standard PHP/cPanel hosting.
-- RS3-inspired and OSRS-inspired banner designs.
-- Copyable iframe embed code.
-- Open source and fork-friendly.
+The frontend has no build step. The PHP proxy reads public Jagex HiScores, and the signature keeps the stats current each time it loads, subject to a short cache. The embed URL is unchanged from earlier versions.
 
-## Self-Hosting
+## Run locally
 
-Upload the project files to any PHP-enabled web host or cPanel site.
+Use PHP 8.2 or newer with the `curl` and `pdo_sqlite` extensions.
 
-Required files:
-
-```txt
-index.html
-signature.html
-config.js
-script.js
-banner.js
-style.css
-proxy.php
-.htaccess
-icons/
-LICENSE
+```sh
+php -S 127.0.0.1:8000
 ```
 
-Update `config.js` if you host the project on a different domain:
+Open `http://127.0.0.1:8000/`. The PHP development server does not apply Apache headers. Run `sh tests/check.sh` with PHP and Node.js 20+ for syntax, parser and proxy regression tests. To package a committed checkout, run `sh tools/package-cpanel.sh vX.Y.Z [git-ref]`.
 
-```js
-window.RSBG_CONFIG = {
-  SITE_URL: "https://your-domain.example",
-  HISCORES_PROXY_URL: "/proxy.php"
-};
-```
+## Self-host
 
-The app should then load from your site root, and generated iframe embeds will point to:
+Download the **cPanel upload ZIP** under the release assets and follow the [deployment guide](DEPLOYMENT.md). Generated links default to your current domain and app directory. If you're publishing a fork, adjust the public URL in `index.html`, `robots.txt` and `sitemap.xml`. Only set `SITE_URL` in `config.js` if embed links should point to a different installation.
 
-```txt
-https://your-domain.example/signature.html?username=player&game=rs3
-```
+The app includes origin rate limits and cache controls. Use an edge provider or your hosting provider's mitigation for network-level DDoS protection. See the [security policy](SECURITY.md) for disclosure.
 
-## Screenshots
+## Credits and license
 
-### Website Preview
+Project code is [MIT-licensed](LICENSE). RuneScape and Old School RuneScape names, logos and game artwork belong to Jagex or their respective rights holders and are not licensed under the MIT license. This is an unofficial fan project and is not affiliated with Jagex. See the [Jagex Fan Content Policy](https://legal.jagex.com/docs/policies/fan-content-policy).
 
-![Website Preview](preview/website-preview.png)
-
----
-
-### RuneScape 3 Example
-
-![RS3 Banner](preview/rs3-banner.png)
-
----
-
-### OSRS Example
-
-![OSRS Banner](preview/osrs-banner.png)
-
-## Fork This Project
-
-Fork, modify, and self-host your own version:
-
-https://github.com/kooheji/rsbg
-
-## Support
-
-If this project is useful, you can support it here:
-
-https://ko-fi.com/kooheji
-
-## Disclaimer
-
-This site is not affiliated with RuneScape, Jagex, or the developers of RuneScape.
-
-RuneScape and Old School RuneScape are trademarks of their respective owners.
-
-## License
-
-MIT License. See `LICENSE`.
+If the tool is useful to you, you can [support the maintainer on Ko-fi](https://ko-fi.com/kooheji).
