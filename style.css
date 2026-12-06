@@ -368,27 +368,6 @@ textarea.copied {
   box-shadow: 0 0 0 3px rgba(146, 230, 167, 0.14);
 }
 
-.support-strip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 14px;
-  color: rgba(246, 241, 231, 0.58);
-  font-size: 13px;
-}
-
-.support-strip a {
-  padding: 7px 11px;
-  border: 1px solid rgba(238, 188, 94, 0.24);
-  border-radius: 999px;
-  color: #f7dfad;
-  background: rgba(0,0,0,0.24);
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.support-strip a:hover,
 .site-footer a:hover {
   color: var(--gold-bright);
   border-color: rgba(238, 188, 94, 0.45);

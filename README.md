@@ -29,5 +29,3 @@ The app includes origin rate limits and cache controls. Use an edge provider or 
 ## Credits and license
 
 Project code is [MIT-licensed](LICENSE). RuneScape and Old School RuneScape names, logos and game artwork belong to Jagex or their respective rights holders and are not licensed under the MIT license. This is an unofficial fan project and is not affiliated with Jagex. See the [Jagex Fan Content Policy](https://legal.jagex.com/docs/policies/fan-content-policy).
-
-If the tool is useful to you, you can [support the maintainer on Ko-fi](https://ko-fi.com/kooheji).
